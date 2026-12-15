@@ -6,6 +6,13 @@ on:
     paths:
       - 'docs/**'
       - 'templates/market.html.in'
+      - 'templates/insights.html.in'
+      - 'templates/insights.js'
+      - 'templates/actions.js'
+      - 'capital_actions.py'
+      - 'structural_risks.py'
+      - 'disclosure_notes.py'
+      - 'insights.py'
       - 'build_site.py'
       - 'market_reports.py'
       - 'generate_all_html_v1.py'

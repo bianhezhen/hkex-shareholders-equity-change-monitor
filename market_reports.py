@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from generate_all_html_v1 import fetch_market
+import insights
 
 TEMPLATE = Path(__file__).resolve().parent / "templates" / "market.html.in"
 FORM_URL = re.compile(r"https://di[.]hkex[.]com[.]hk/di/NSForm[A-Za-z0-9]+[.]aspx\?fn=[A-Za-z0-9]+&lang=ZH&g_lang=zh-HK")
@@ -50,7 +51,7 @@ def collect_month(first, last, today, cache):
     return items
 
 
-def render_reports(dest, now, rows):
+def render_reports(dest, now, rows, *, coverage_start=None):
     today = now.date()
     since = today - timedelta(days=30)
     rows = sorted(rows, key=lambda r: (r[0], r[8]), reverse=True)
@@ -60,6 +61,10 @@ def render_reports(dest, now, rows):
     stamp = now.strftime("%Y-%m-%d %H:%M")
     nav = [f'<h2>按事件日期查询 · 更新于 {stamp}（香港时间）</h2>',
            '<nav class="latest" aria-label="全市场权益披露">']
+    # Short workflow checks must not infer annual totals from a one-week sample.
+    if coverage_start is not None:
+        insights.write_insights(dest, today, rows, coverage_start)
+        nav.append(insights.LINK)
     for name, label, start in (("ytd.html", "今年以来", today.replace(month=1, day=1)),
                                ("latest.html", "近 30 天", since)):
         records = [r for r in rows if start.isoformat() <= r[0] <= today.isoformat()]
@@ -76,9 +81,9 @@ def render_reports(dest, now, rows):
 
 def refresh(dest, now, cache):
     today = now.date()
-    start = min(today.replace(month=1, day=1), today - timedelta(days=30))
+    start = min(today.replace(month=1, day=1), today - timedelta(days=insights.LOOKBACK))
     cache.mkdir(exist_ok=True, parents=True)
     with ThreadPoolExecutor(max_workers=3) as pool:
         jobs = [pool.submit(collect_month, first, last, today, cache) for first, last in months(start, today)]
         rows = [row for job in jobs for row in job.result()]
-    return render_reports(dest, now, rows)
+    return render_reports(dest, now, rows, coverage_start=start)

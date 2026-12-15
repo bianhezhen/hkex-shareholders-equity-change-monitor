@@ -10,7 +10,10 @@
 
 ## 在线报告
 
-[港股权益披露报告首页](https://bianhezhen.github.io/hkex-shareholders-equity-change-monitor/) 收录了两份 2026 年 4 月 11 日生成的历史报告。
+[港股权益披露报告首页](https://bianhezhen.github.io/hkex-shareholders-equity-change-monitor/) 提供全市场洞察、披露明细和两份 2026 年 4 月 11 日生成的历史报告。
+
+- [股东权益变动洞察](https://bianhezhen.github.io/hkex-shareholders-equity-change-monitor/insights.html)（举牌追踪、机会与风险清单）
+- [今年以来明细](https://bianhezhen.github.io/hkex-shareholders-equity-change-monitor/ytd.html) · [近期明细](https://bianhezhen.github.io/hkex-shareholders-equity-change-monitor/latest.html)
 
 - [年初至今权益披露](https://bianhezhen.github.io/hkex-shareholders-equity-change-monitor/hkex_di_20260411.html)（914 家公司，9,956 份披露）
 - [近 30 天权益披露](https://bianhezhen.github.io/hkex-shareholders-equity-change-monitor/hkex_latest_2026-03-12_to_2026-04-11.html)（479 家公司，3,092 份披露）
@@ -23,11 +26,11 @@
 
 | 模式 | 结果 |
 |---|---|
-| `refresh` | 拉取港交所公开数据，发布首页、今年以来的 `ytd.html`、近 30 天的 `latest.html` 和两份历史报告 |
+| `refresh` | 拉取港交所公开数据，发布首页、`insights.html` 洞察、`ytd.html` 年内明细、`latest.html` 近期明细和两份历史报告 |
 | `archives` | 只发布首页和两份历史报告。原有的动态报告会从站点移除 |
 | `check` | 验证最近一周的真实数据和本地构建，不替换线上站点 |
 
-**定时刷新默认关闭。** 在仓库 **Settings → Secrets and variables → Actions → Variables** 添加 `ENABLE_DAILY_REFRESH=true` 后，每日北京时间 07:00 计划刷新，向 `main` 推送相关构建文件也会刷新。关闭时推送仅执行测试。邮件开关独立，Pages 无需任何个人 Secrets。
+**每天北京时间 07:00 计划刷新并发布**，对应 UTC 23:00（`0 23 * * *`），包含周末。实际发布时间取决于任务排队、抓取和部署耗时。仓库 **Settings → Secrets and variables → Actions → Variables** 中的 `ENABLE_DAILY_REFRESH=true` 启用定时刷新及相关构建文件推送后的刷新。设为 `false` 或不配置时，定时构建跳过，推送仅执行测试。邮件开关独立，Pages 无需任何个人 Secrets。
 
 动态报告使用港交所按事件日期检索的全市场结果，保留有表格序号的披露，支持按公司名称、披露人或表格序号检索。滚动区间从香港当日往前推 30 天，包含首尾两日，与历史查询的日期口径一致。历史原件按公司排列，网址固定。
 
@@ -37,10 +40,30 @@
 
 ```bash
 python3 -m pip install -r requirements.txt
-python3 -m unittest discover -s tests
-python3 build_site.py --dest site/archives
-python3 build_site.py --refresh --dest site/market
+python3 -B -m unittest discover -s tests -v
+dest="site/run-$(date +%Y%m%d-%H%M%S)"
+python3 -B build_site.py --refresh --dest "$dest"
+# macOS 打开本次生成的洞察
+open "$dest/insights.html"
 ```
+
+### 股东权益变动洞察
+
+完整刷新会一并生成 `insights.html`。在本地打开输出目录下的 `index.html`，点击「股东权益变动洞察」。如已有同次运行的 `ytd.html`、`latest.html` 和导航首页，可以离线重建洞察。将以下示例目录替换为实际输出目录。
+
+```bash
+python3 -B insights.py "$dest"
+```
+
+离线命令会检查查询日期及重叠记录，更新该目录的洞察页和首页入口，不刷新港交所数据。完整刷新会多取必要的跨年数据，供最近 31 个日历日、紧邻的前 31 日和前移 7 日的对照使用。离线快照若未覆盖完整前期，则前期留空。年内始于 1 月 1 日，最近事件可能有补报。
+
+- **机会与风险清单**按证券分别列示增持、减持。同一证券可以同时入选。支持按董事及最高行政人员、机构样本、多日、大额、同向、分歧、单边和双向筛选。下方「逐项核查」保留未达清单门槛的买卖原表。
+- **买卖范围**只取单项好仓代码 `1001(L)`、`1101(L)` 和 `1201(L)`。剔除撤回和被取替的原表，按序号去重。统计表格、涉及证券和不同事件日，不能由此还原市场净买卖。H 股权益比例按相应股类解释，详见[证监会说明](https://www.sfc.hk/en/faqs/Part-XV---Disclosure-of-interests/Disclosure-of-interests-in-PRC-issuers)。
+- **筛选规则**只在两张清单中排除名称明示的 A 股、内资股和信托类证券。多日门槛为同一高管近期 3 天或年内 8 天，同一机构家族近期 2 天或年内 4 天。单表最高金额按好仓股数乘港元均价估算，高管至少 1,000 万港元、机构至少 1 亿港元。多人、多家机构、双方同向或相反、双向变动、机构 1001 买入或售后好仓低于 5% 也可触发。以上是研究筛选条件，不是监管阈值或投资建议。
+- **举牌追踪**独立于机构名单。对表格 1 和 2 的单项 `1001(L)`、事后好仓至少 5% 的记录，按同一证券、股类和申报主体追踪，排除投行样本及与发行人同名的法团。后续不同日期的 `1101(L)` 高于举牌比例且未见中途出售，列为「举牌后加仓」。举牌或加仓达 7% 加标签供筛选。后续 `1201(L)` 列为「举牌后减持」，售后低于 5% 或出现 `1704(L)` 中断追踪。以本页所含年内和近期记录为限，较早的举牌只作近期加减持的背景。多名申报人整个期间的日期、代码、涉及股数、事后股数与比例一致时折叠展示，保留每份原表。不将数次申报买入股数当成全部持仓增量。
+- **检索与复核**首页分别选取近期和年内的举牌后加仓实例，可点击查看完整轨迹。已核实的案例支持代码搜索及直达链接，例如 `insights.html#year-03636`。近期搜索无结果时也可查看年内匹配。股票代码及简称来自已核对的原表案例，未覆盖全市场。
+- **身份核查**用表格 3A 识别董事及最高行政人员，用表格 2 全名匹配机构样本。投行样本不触发资管信号，同一机构家族合并观察。日期、股数、价格一致的申报提示重叠。核对配偶、信托、代客管理和受控法团身份后，再判断是否独立出资。附有解读的公开个案按原表序号匹配，任一引用失效或移出窗口后隐藏。
+- **风险排查与跨线观察**参考[《如何在港股查公告》](https://www.xueqiu.com/9656826842/412158926)，按港交所[大股东](https://di.hkex.com.hk/di/NSStdCode.aspx?ft=CS&lang=ZH&hideBanner=1)和[董事](https://di.hkex.com.hk/di/NSStdCode.aspx?ft=DA&lang=ZH&hideBanner=1)代码表核对。单列同表借出加衍生工具淡仓、好仓股数相同而淡仓增加、后续归还或交付、先旧后新配售、股份担保和大股东门槛观察。保留股类与原表，不能仅凭相同主体认定为同一合约，也不推断已成交、锁价或清仓。未自动抓取每张原表的事前持仓、行情或 CCASS 数据。
 
 ## 功能概览
 
@@ -65,6 +88,10 @@ python3 build_site.py --refresh --dest site/market
 hkex-shareholders-equity-change-monitor/
 ├── build_site.py              # 生成独立的 Pages 发布目录
 ├── market_reports.py          # 抓取最新数据并生成可搜索的报告
+├── insights.py                # 全市场统计、报告生成与离线重建
+├── capital_actions.py         # 高管及机构的机会和风险筛选
+├── structural_risks.py        # 借股、衍生工具、配售、担保和跨线观察
+├── disclosure_notes.py        # 逐份核对过的公开买卖案例
 ├── docs/                      # 首页和两份固定历史报告
 ├── templates/market.html.in   # 动态报告模板
 ├── generate_html.py           # 核心：抓取 + 解析 + 渲染 HTML（含线程池、lookup cache）

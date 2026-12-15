@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>股东权益变动洞察 · 机会清单与风险清单</title>
+<style>
+:root{--ink:#172e2c;--sub:#506863;--line:#d9e1db;--paper:#f7f8f4;--dark:#103f38;--buy:#ad4227;--sell:#157569;--muted:#edf2ed}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1140px,94%);margin:26px auto 70px}
+a{color:var(--sell);text-underline-offset:4px}
+a:hover{color:var(--buy)}
+button,input,select{font:inherit;color:inherit;background:white;border:1px solid #bdcdc5;border-radius:6px;padding:7px 12px}
+button,summary,select{cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button:enabled:hover,select:hover{background:var(--muted)}
+:focus-visible{outline:3px solid #d5943b;outline-offset:2px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(28px,4vw,42px);letter-spacing:.04em;line-height:1.35}
+h2{font-size:clamp(21px,2.5vw,27px);font-weight:650;letter-spacing:.02em;line-height:1.35}
+h3{font-size:17px;line-height:1.5;font-weight:650}
+nav,.row,.head,.foot,.tools,.legend,.modes,.pages{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+nav,.head,.foot,.row,.pages{justify-content:space-between}
+nav{padding:14px 0;border-top:4px solid var(--dark);border-bottom:1px solid var(--line);font-size:14px}
+nav a{text-decoration:none}
+nav div{display:flex;gap:20px}
+header{padding:28px 0 22px}
+.small,small,footer,.note{color:var(--sub);font-size:13px}
+.head .small{text-align:right}
+.eyebrow,.num{font:600 12px/1.6 ui-monospace,monospace;letter-spacing:.1em;color:var(--sell)}
+.eyebrow{margin-bottom:6px}
+.lead{background:var(--dark);color:#fff;border-radius:12px;padding:30px 34px;display:grid;grid-template-columns:1.28fr 1fr;align-items:center;gap:38px}
+.lead .eyebrow{color:#bcdfc9}
+.lead h2{font-family:"Songti SC","STSong","Noto Serif CJK SC",serif;font-size:clamp(23px,2.5vw,31px);margin:8px 0 12px}
+.lead p{color:#e2eee8;font-size:15px}
+.lead table{color:#fff}
+.lead th,.lead td{background:transparent;border-color:#ffffff35;padding:9px 4px}
+.lead th{color:#c5ddd6}
+.lead tbody tr:last-child td{border-bottom:0}
+.lead td:nth-child(3){font-size:21px;font-weight:650}
+.lead td:last-child{color:#e3d6ac}
+section{margin-top:40px;scroll-margin-top:18px}
+.head{align-items:end;gap:14px;margin-bottom:16px}
+.num{margin-right:12px;border-bottom:2px solid #589284;padding-bottom:3px;vertical-align:middle}
+.box{border:1px solid var(--line);background:#fff;border-radius:10px;overflow:hidden}
+.pad{padding:22px 24px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}
+.split p{margin:9px 0}
+.split .small{margin-top:12px}
+.note{padding:13px 18px;background:#ecf2ee;border-left:3px solid #65998e;margin-top:15px}
+.text{max-width:82ch;line-height:1.8}
+.buy{color:var(--buy)}
+.sell{color:var(--sell)}
+.legend{gap:18px;font-size:13px}
+.legend b:before{content:"";display:inline-block;width:9px;height:9px;background:currentColor;margin-right:6px;border-radius:2px}
+.modes{gap:1px;padding:3px;border-radius:8px;background:#e9eee9}
+.modes button{border:0;background:transparent;font-size:13px;color:var(--sub);padding:6px 12px}
+.modes button[aria-pressed=true]{color:var(--dark);background:white;box-shadow:0 1px 3px #233d3120;font-weight:600}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:11px 12px;text-align:right;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-weight:500;color:var(--sub);font-size:13px;white-space:nowrap;background:#f3f6f3}
+td:first-child,th:first-child{text-align:left}
+tfoot td{font-weight:650}
+tbody tr:last-child td{border-bottom:0}
+.mini{margin-top:16px}
+.mini td,.mini th{padding:8px 7px}
+.mini th:first-child{border-radius:4px 0 0 4px}
+.mini th:last-child{border-radius:0 4px 4px 0}
+.months{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:5px;margin-top:18px}
+.month{display:flex;flex-direction:column;text-align:center;gap:6px}
+.month:last-child{background:#f1f5f1;border-radius:5px}
+.bars{position:relative;display:flex;justify-content:center;align-items:flex-end;gap:4px;height:158px;background:linear-gradient(#e9efea 1px, transparent 1px) 0 bottom/100% 25%;border-bottom:1px solid #acbfb6}
+.bars span{display:block;width:min(34%,25px);background:currentColor;border-radius:3px 3px 0 0}
+.month strong{font-size:13px}
+.month small{font-size:12px;display:flex;justify-content:center;gap:7px;line-height:1.3}
+#trendText{padding-top:20px;margin-top:18px;border-top:1px solid var(--line)}
+#trendText b{color:var(--dark)}
+.caseList{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.caseList article{padding:19px 20px;display:flex;flex-direction:column;border-top:3px solid currentColor}
+.caseList article p{color:var(--ink);font-size:14px;margin:10px 0 14px}
+.caseList h3{color:var(--ink);overflow-wrap:anywhere;margin-top:6px}
+.caseList a{margin-top:auto;font-size:13px;align-self:flex-start}
+.kind{font-size:12px;font-weight:600;letter-spacing:.05em}
+.tools{padding:16px;gap:10px}
+.tools input{flex:1;min-width:180px}
+.tools select,.tools input{font-size:14px;min-height:39px}
+#ranking{min-width:770px}
+#ranking th:first-child,#ranking td:first-child{padding-left:18px;width:32%}
+#ranking td{white-space:nowrap}
+#ranking td:first-child{white-space:normal;overflow-wrap:anywhere}
+#ranking td:last-child{padding-right:18px}
+#ranking small{display:block}
+#ranking tbody tr:not(.evidence):hover{background:#f8fbf9}
+#ranking .em{background:#f3f7f4;font-weight:700}
+.namebutton{padding:1px 0;background:none;border:0;text-align:left;font-weight:600;color:var(--dark);text-decoration:underline;text-decoration-color:#b0cdc2;text-underline-offset:4px;overflow-wrap:anywhere}
+.evidence td:first-child{padding:15px 18px!important}
+.evidence{background:#f5f8f6}
+.eventlist{max-height:265px;overflow:auto}
+.eventlist a{display:grid;grid-template-columns:108px 1fr 1fr 1fr 2fr;gap:8px;padding:7px 5px;border-bottom:1px solid var(--line);font-size:13px;text-decoration:none}
+.eventlist a:hover{background:#fff}
+.eventlist span:last-child{text-align:right;text-decoration:underline}
+.pages{padding:14px 18px;border-top:1px solid var(--line)}
+.pages button{margin-left:6px;font-size:13px}
+details{margin-top:26px;border:1px solid var(--line);border-radius:8px;padding:15px 18px}
+summary{font-weight:600}
+details p{margin:10px 0}
+footer{margin-top:25px;border-top:1px solid var(--line);padding-top:14px}
+h1,h2,h3{text-wrap:balance;overflow-wrap:anywhere}
+.lead a{color:#fff}
+.jump{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin-top:14px}
+.lead table td:nth-child(3){font-size:17px}
+.lead table td:nth-child(2){font-size:21px;font-weight:650}
+.lead td:last-child{color:#e2eee8}
+#screens{margin-top:26px}
+#screens .tools,#watch .tools{padding:0 0 12px}
+#screens .tools select,#screens .tools input{max-width:100%}
+.columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start;margin-top:14px}
+.track{border-top:4px solid var(--accent);scroll-margin-top:12px}
+#opportunities{--accent:var(--buy);--wash:#fbf0e9}
+#risks{--accent:var(--sell);--wash:#e6f3ee}
+.track>.row{padding:13px 19px;background:var(--wash);color:var(--accent)}
+.track>.row h3{font-size:20px}
+.track output{font-size:14px;font-weight:600}
+.pick{padding:18px 20px;border-top:1px solid var(--line);overflow-wrap:anywhere;font-size:14px}
+.pick h3{font-size:19px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0 12px}
+.tags span{background:var(--wash);color:var(--accent);border-radius:4px;padding:2px 7px;font-weight:600;font-size:12px}
+.actor{margin:7px 0}
+.actor small{display:block;font-size:12px}
+.pick p{margin:9px 0}
+.pick .review{border-left:2px solid #b7cabe;padding-left:10px;color:#374e48}
+.pick .warning{color:#82561d;background:#fbf6e8;padding:7px 10px;border-radius:4px}
+.pick .row{font-size:13px;margin-top:11px;gap:7px}
+.pick a{white-space:nowrap}
+.watchlist a{white-space:normal}
+.watchlist .warning{color:#82561d}
+#signature{margin:0 0 14px;font-size:14px}
+#signature a{white-space:nowrap}
+#signalSummary{margin:0 0 8px;font-size:14px}
+.stakeFocus{margin-top:18px;padding:16px 20px;border-left:4px solid var(--dark)}
+.stakeFocus h3{font-size:16px}
+.stakeFocus .row+.row{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.stakeFocus .namebutton{font-size:14px;text-align:left}
+.stakeFocus small{display:block}
+.stakePath{margin:12px 0;padding:10px 12px;background:#f5f7f3;border-radius:6px}
+.stakePath .trailSteps{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.stakePath .trailSteps a{display:inline-block;white-space:normal;font-size:13px}
+.stakePath .trailSteps b{display:block;font-size:16px}
+.stakePath .trailSteps span{align-self:center;color:var(--sub)}
+.stakePath small{display:block}
+.stakePath details{background:white}
+#otherPeriod:empty{display:none}
+#otherPeriod{margin:8px 0}
+.pick .namebutton{font-size:13px}
+.pick details,.watchlist details{margin:7px 0;padding:6px 10px;font-size:13px}
+.watchlist{padding:4px 18px 14px}
+.watchlist details{border:0;border-radius:0;border-top:1px solid var(--line);overflow-wrap:anywhere;padding:11px 0 4px}
+.watchlist summary{font-size:15px;cursor:pointer}
+.watchlist details:first-child{border-top:0}
+.watchlist .trail{padding:9px 0;border-bottom:1px dashed var(--line)}
+.watchlist .trail:last-child{border-bottom:none}
+.watchlist p{margin:5px 0}
+#riskReading{margin:0 0 10px}
+#watch .head{align-items:center}
+#riskScope{white-space:nowrap}
+#recent .lead{margin-bottom:16px;padding:18px 24px;display:block}
+#recent .lead h2{font-size:22px}
+#recent .lead .eyebrow{display:none}
+@media(max-width:900px){
+ .columns{grid-template-columns:minmax(0,1fr)}
+ .pick{padding:15px}
+ .jump{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+
+ .lead,.split{grid-template-columns:1fr;gap:16px}
+ .lead{padding:24px}
+ .caseList{grid-template-columns:1fr}
+ .caseList article{border-top:1px solid var(--line);border-left:3px solid currentColor}
+ .month small{display:grid;gap:3px}
+}
+@media(max-width:640px){
+ .watchlist{padding:2px 10px 10px}.watchlist .trail{word-break:break-all}
+ .watchlist summary small{display:block;padding-left:15px}
+ #spanLabel{letter-spacing:0}
+ main{width:calc(100% - 28px);margin-top:12px}nav{font-size:13px}nav div{gap:12px}
+ header{padding:20px 0 14px}.head .small{text-align:left}
+ .pad,.lead{padding:16px}section{margin-top:28px}
+ .lead th,.lead td{padding:6px 2px}.lead td:nth-child(3){font-size:18px}
+ .mini th,.mini td{font-size:12px;padding:8px 4px}
+ .mini td:first-child{white-space:normal}
+ .months{gap:1px}.bars{gap:2px;height:124px}
+ .month strong,.month small{font-size:10px}
+ .modes button{padding:6px 9px}
+ .tools{padding:12px;gap:8px}.tools input{flex:1 0 100%;width:100%;font-size:16px}
+ .tools select{flex:1;max-width:100%;padding:7px;font-size:13px}
+ .pages{padding:10px;gap:5px}.pages button{padding:7px}
+}
+@media print{
+ body{background:white}.tools,.pages,nav,button{display:none}
+ main{width:100%}.lead{color:var(--ink);background:#fff;border:1px solid var(--line)}
+ .lead p,.lead td,.lead th,.lead .eyebrow,.lead td:last-child{color:var(--ink)}
+ .box,article,.lead{break-inside:avoid}.bars span{print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="index.html">← 全部报告</a><div><a href="latest.html">近期明细</a><a href="ytd.html">年内明细</a><a href="#method">统计口径</a></div></nav>
+<header class="head">
+ <div><div class="eyebrow">HKEX / DISCLOSURE OF INTERESTS</div><h1>股东权益变动洞察</h1></div>
+ <div id="asof" class="small"></div>
+</header>
+<noscript>请启用 JavaScript 查看这份本地报告，数据已包含在页面内。</noscript>
+<div class="lead">
+ <div><div class="eyebrow" id="spanLabel"></div><h2 id="verdict"></h2><p id="insight"></p>
+  <div class="jump"><a href="#opportunities">机会清单 ↓</a><a href="#risks">风险清单 ↓</a><a href="#watch">借股与配售 ↓</a><a href="#explore">原表索引 ↓</a></div></div>
+ <div id="totals"></div>
+</div>
+<div id="stakes" class="box stakeFocus" aria-label="举牌后加仓精选"></div>
+<section id="screens">
+ <div class="head"><h2><span class="num">01</span>高管、机构和大股东在买卖什么</h2>
+ <div class="modes" id="scope" role="group" aria-label="买卖清单周期"><button data-scope="recent" aria-pressed="true">近期 31 天</button><button data-scope="year" aria-pressed="false">今年以来</button></div></div>
+ <div class="tools">
+  <input type="search" id="actionQuery" placeholder="搜索证券、披露人、机构或已核实代码" aria-label="搜索两张买卖清单">
+  <select id="driver" aria-label="行动主体"><option value="">所有主体</option><option value="holder">举牌大股东（个人及法团）</option><option value="director">董事及最高行政人员</option><option value="manager">机构样本</option></select>
+  <select id="signal" aria-label="筛选信号">
+   <option value="">所有信号</option><option value="only">仅单边变动</option><option value="both">两张清单都有</option>
+   <option>买入举牌</option><option>举牌后加仓</option><option>举牌达 7%</option><option>举牌后减持</option>
+   <option>高管与机构同向</option><option>高管与机构分歧</option><option>多名高管</option><option>多家机构</option>
+   <option>高管多日</option><option>机构多日</option><option>高管大额</option><option>机构大额</option>
+   <option>机构买入申报 1001</option><option>机构售后低于 5%</option><option value="verified">有原表解读</option>
+  </select><button id="resetActions">清除筛选</button>
+ </div>
+ <p id="signalSummary"></p><p class="small" id="scopeText"></p>
+ <div id="otherPeriod" aria-live="polite"></div>
+ <div class="columns">
+  <div class="box track" id="opportunities">
+   <div class="row"><h3>机会清单 · 增持</h3><output id="buyCount"></output></div>
+   <div id="buyCards"></div><div class="pages" id="buyPages"></div>
+  </div>
+  <div class="box track" id="risks">
+   <div class="row"><h3>风险清单 · 减持</h3><output id="sellCount"></output></div>
+   <div id="sellCards"></div><div class="pages" id="sellPages"></div>
+  </div>
+ </div>
+ <p class="note">举牌追踪同时覆盖个人和法团大股东，无需进入<a href="#sampleNames">机构样本</a>。高管按表格 3A 识别。个人申报可能涉及配偶、信托或受控法团。区间内双方都有同方向披露，也可能出现反向记录。清单供核查，不能直接推断估值或投资回报。</p>
+</section>
+<section id="watch">
+ <div class="head"><h2><span class="num">02</span>风险排查与跨线观察</h2>
+ <div class="modes" id="riskScope" role="group" aria-label="风险排查周期"><button data-scope="recent" aria-pressed="true">近期 31 天</button><button data-scope="year" aria-pressed="false">今年以来</button></div></div>
+ <div class="tools">
+  <select id="riskType" aria-label="观察事项"><option value="combo">借股与衍生工具淡仓</option><option value="short">好仓持平、淡仓增加</option><option value="follow">归还、到期与交付</option><option value="placing">先旧后新配售</option><option value="pledge">股份担保</option><option value="threshold">大股东买入或售后低于 5%</option></select>
+  <input id="riskQuery" type="search" aria-label="搜索风险事项" placeholder="搜索证券、披露人或原因代码">
+  <select id="riskRole" aria-label="风险申报人"><option value="">所有申报人</option><option value="3A">董事及最高行政人员</option><option value="1">个人大股东</option><option value="2">法团大股东</option><option value="noBank">排除投行样本</option></select>
+ </div>
+ <p class="note" id="riskReading"></p>
+ <div id="signature"></div>
+ <div class="box"><div class="watchlist" id="watchList"></div><div class="pages" id="watchPages"></div></div>
+ <p class="small" style="margin-top:10px">同一证券的申报按名称归组，展开看逐份原表。关联方可能多次申报同一安排。好仓为 L，淡仓为 S，可供借出为 P。上述事项与两张买卖清单分开统计。</p>
+</section>
+<section id="recent">
+ <div class="head"><h2><span class="num">03</span>全市场近期变化</h2><div class="small" id="period"></div></div>
+ <div class="lead">
+ <div><div id="headlineDate" class="eyebrow"></div><h2 id="headline"></h2><p id="leadText"></p></div>
+ </div>
+ <div class="split">
+  <article class="box pad" id="breadth"></article>
+  <article class="box pad" id="sale"></article>
+ </div>
+ <div class="note" id="lag"></div>
+</section>
+<section>
+ <div class="head"><h2><span class="num">04</span>今年以来的买卖节奏</h2><div class="small" id="yearLabel"></div></div>
+ <div class="box pad">
+  <div class="row"><div class="legend"><b class="buy">买入</b><b class="sell">出售</b></div>
+   <div class="modes" id="metric" role="group" aria-label="图表指标">
+    <button data-key="names" aria-pressed="true">涉及证券数</button>
+    <button data-key="days" aria-pressed="false">事件天数合计</button>
+    <button data-key="forms" aria-pressed="false">披露份数</button>
+   </div>
+  </div>
+  <div id="months" class="months" aria-label="各月买入与出售对比"></div>
+  <div id="trendText"></div>
+ </div>
+ <div class="split" style="margin-top:16px">
+   <article class="box pad" id="annual"></article>
+   <article class="box pad" id="roles"></article>
+ </div>
+</section>
+<section id="focus">
+ <div class="head"><h2><span class="num">05</span>哪些股东在多日变动</h2><span class="small">按事件日期计天，同日多份表格只算一天</span></div>
+ <div id="cases" class="caseList"></div>
+ <p class="note" id="casesNote"></p>
+</section>
+<section id="explore">
+ <div class="head"><h2><span class="num">06</span>逐项核查买卖</h2><span class="small">点击披露人展开逐日记录，横向滑动查看完整字段</span></div>
+ <div class="box">
+   <div class="tools">
+    <input type="search" id="query" placeholder="搜索证券、披露人或表格序号" aria-label="搜索证券、披露人或表格序号">
+    <select id="side" aria-label="买卖方向"><option value="">买入和出售</option><option value="buy">买入</option><option value="sell">出售</option></select>
+    <select id="role" aria-label="申报类别"><option value="">所有申报类别</option><option value="3A">董事／最高行政人员</option><option value="manager">大型机构样本</option><option value="2">法团大股东</option><option value="1">个人大股东</option></select>
+    <select id="sort" aria-label="排序和筛选">
+      <option value="recent">近期天数优先</option><option value="year">年内天数优先</option>
+      <option value="new">年内首次且近期多日</option><option value="more">较前期增加最多</option>
+      <option value="last">最新事件优先</option>
+    </select>
+   </div>
+   <div class="scroll"><table id="ranking">
+     <thead><tr><th>披露人 / 证券</th><th>方向</th><th>近期天数</th><th>前期天数</th><th>年内天数</th><th>最近事件</th><th>事后比例 (%)</th><th>原文</th></tr></thead>
+     <tbody id="list"></tbody>
+   </table></div>
+   <div class="pages"><output id="result" class="small" aria-live="polite"></output><div><button id="prev">上一页</button><button id="next">下一页</button></div></div>
+ </div>
+</section>
+<details id="method" open>
+ <summary>数据来源与统计口径</summary>
+ <div id="sample"></div>
+ <p>按港交所权益披露列表中的「有关事件日期」归属，使用带表格序号的记录。原表已标为被取替或撤回时剔除，保留仍有效的修订本。最新几日会随补报而变化，未见记录不代表没有交易。</p>
+ <p>对照<a href="https://di.hkex.com.hk/di/NSStdCode.aspx?ft=DA&amp;lang=ZH&amp;hideBanner=1" target="_blank" rel="noopener">港交所披露原因代码表</a>，及<a href="https://di.hkex.com.hk/di/NSStdCode.aspx?ft=CS&amp;lang=ZH&amp;hideBanner=1" target="_blank" rel="noopener">法团代码表</a>，仅将单一好仓 1001(L)、1101(L) 归入买入，1201(L) 归入出售。复合原因、借贷和衍生工具不混入买卖，另作排查。买卖可能通过受控法团等身份申报，不推断个人出资、交易场所或动机。</p>
+ <p>证券按列表原名区分，保留 A 股、H 股等类别，未合并更名或不同股类。市场层面每个证券、日期和方向只计一天，披露人层面再按姓名及表格类别区分。同名可能指不同主体，关联方也可能同时申报，同一证券可以出现在买卖两侧。份数和天数均不能换算为成交笔数或资金净流入。</p>
+ <p>沿用明细页的滚动区间，从查询日往前推 30 天，包含首尾共 31 个日历日。前期取紧邻的 31 天。年内从 1 月 1 日起算，和近期有重叠。多日指同一方向至少 3 个不同事件日，无需连续。年内首次指年内该组合的首个同向事件在近期内，不代表首次持股。</p>
+ <p>买卖清单剔除名称明示的 A 股、内资股和信托类证券。近期／年内，同一高管至少 3／8 天或同一机构家族至少 2／4 天同向披露即可入选。其他触发条件包括多位高管、多家机构、同向、分歧、双向、机构 1001 买入或出售后好仓低于 5%。单表涉及股数乘港元均价的估值达到高管 1,000 万或机构 1 亿港元也入选。缺失均价、复杂股数或其他币种不估算。未做跨人金额加总。</p>
+ <p>举牌追踪从表格 1、2 的 1001(L) 买入且事后好仓至少 5% 开始，排除投行样本、与发行人同名的法团。按同一股类和申报人追踪，之后不同日期的 1101(L) 买入使比例高于举牌时、且未见中间出售，标「举牌后加仓」。举牌或后续加仓达 7% 为自定观察线。后续 1201(L) 进入风险侧，低于 5% 或出现 1704(L) 时中断追踪。仅能回溯本页所含的年内和近期记录。时间窗前的举牌仅作背景。相同日期、原因、涉及股数、事后股数和比例的整段记录折叠展示，仍需核实持股链。所列比例为各次事件后的申报值。</p>
+ <p>同一类申报人中，至少两位个人或两个机构家族各有日期、股数、均价组合不与他人重合的记录，才计为多人或多机构。仍需查是否属于同一持股链。按区间展示的原表解读仅在所引表格全部有效时出现。</p>
+ <p id="sampleNames"></p>
+ <p>风险排查保留不同股类。参考<a href="https://www.xueqiu.com/9656826842/412158926" target="_blank" rel="noopener noreferrer">MA200《如何在港股查公告》</a>的观察框架，具体含义按港交所代号核对。按<a href="https://www.sfc.hk/en/faqs/Part-XV---Disclosure-of-interests/Disclosure-of-interests-in-PRC-issuers" target="_blank" rel="noopener">香港证监会对股类的说明</a>，H 股比例须按相应股类解读，不得径当公司总股本占比。披露有门槛，公告间隔和表内股数无法还原全部交易。未接入 CCASS 托管、行情或逐张合约条款，不判断对冲卖盘、锁价或实际平仓。</p>
+</details>
+<footer class="foot"><span>数据来源　香港交易所披露权益系统</span><a href="#">回到顶部 ↑</a></footer>
+</main>
+<script id="analysis" type="application/json">{{data}}</script>
+<script>/* INSIGHT_JS */</script>
+</body>
+</html>

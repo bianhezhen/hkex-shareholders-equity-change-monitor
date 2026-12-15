@@ -5,6 +5,7 @@ from datetime import date, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 from bs4 import BeautifulSoup
 
@@ -72,12 +73,20 @@ class PagesTests(unittest.TestCase):
 
     @patch("generate_all_html_v1._http_get")
     def test_year_boundary_and_safe_rendering(self, get):
-        first = date(2025, 12, 1)
-        get.side_effect = lambda url: (
-            page(first, date(2025, 12, 31)) if "scsd=01/12/2025" in url
-            else page(self.day.replace(day=1), self.day))
+        def requested_page(url):
+            args = parse_qs(urlsplit(url).query)
+            return page(*(datetime.strptime(args[k][0], "%d/%m/%Y").date() for k in ("scsd", "sced")))
+
+        get.side_effect = requested_page
         self.site.mkdir()
         nav = market_reports.refresh(self.site, datetime(2026, 1, 5), self.root / "cache")
+        self.assertIn("insights.html", nav)
+        insight = BeautifulSoup((self.site / "insights.html").read_text(), "html.parser")
+        data = json.loads(insight.select_one("#analysis").string)
+        self.assertEqual(data["year"]["raw"], 1)
+        self.assertEqual(data["recent"]["raw"], 2)
+        self.assertEqual(data["previous"]["raw"], 1)
+        self.assertEqual(data["lagPrevious"]["raw"], 1)
         for name, count in [("ytd.html", 1), ("latest.html", 2)]:
             self.assertIn(name, nav)
             soup = BeautifulSoup((self.site / name).read_text(), "html.parser")
