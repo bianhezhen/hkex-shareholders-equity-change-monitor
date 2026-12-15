@@ -1,0 +1,63 @@
+# Private settings and credentials
+.env
+.env.*
+!.env.example
+*.local
+*.local.*
+.email_sender*
+.output_dir*
+secrets.*
+credentials.*
+*.pem
+*.key
+*.p12
+*.pfx
+.netrc
+
+# Private watchlists and their copies. Only the market list and example are public.
+*tickers*.txt
+*tickers*.txt.*
+*tickers*.csv
+*tickers*.xlsx
+!/all_tickers.txt
+!/tickers.example.txt
+*watchlist*.*
+*自选股*.*
+
+# Generated reports, lookup caches and previous disclosure snapshots
+/data/
+/output/
+/files/
+/cache/
+/daily-cache/
+company_lookup.json
+previous_data.json
+*.html
+*.log
+*.tmp
+*.bak
+*~
+
+# Python and local tools
+__pycache__/
+*.py[cod]
+.cache/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+.DS_Store
+._*
+.claude/
+.codex/
+.idea/
+.vscode/
+
+# Only these approved HTML sources may be committed. Pages uses a fresh directory.
+/site/
+/market-cache/
+/docs/*
+!/docs/index.html
+!/docs/hkex_di_20260411.html
+!/docs/hkex_latest_2026-03-12_to_2026-04-11.html
