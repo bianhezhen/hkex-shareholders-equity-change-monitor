@@ -5,16 +5,17 @@ Uses HKEX "search by event date - all listed securities" endpoint:
   NSAllFormDateList.aspx?sa1=da&scsd=<start>&sced=<end>&src=MAIN&lang=ZH&g_lang=zh-HK
 
 Typical usage:
-  python3 generate_all_html.py
-  python3 generate_all_html.py --days 7
-  python3 generate_all_html.py --start 14/03/2026 --end 14/04/2026
-  python3 generate_all_html.py -o /tmp/hkex_all.html
+  python3 generate_all_html_v1.py
+  python3 generate_all_html_v1.py --days 7
+  python3 generate_all_html_v1.py --start 14/03/2026 --end 14/04/2026
+  python3 generate_all_html_v1.py -o /tmp/hkex_all.html
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import re
 from datetime import date, datetime, timedelta
 from urllib.parse import parse_qs, urlparse
 
@@ -26,7 +27,6 @@ from project_config import OUTPUT_DIR
 
 
 DEFAULT_DAYS_BACK = 1
-
 
 
 def _parse_hkex_date(value: str) -> date:
@@ -81,85 +81,85 @@ def _build_all_market_date_url(start_date: str, end_date: str) -> str:
     )
 
 
-def _pick_index(headers: list[str], candidates: list[str], default: int | None = None) -> int | None:
-    for c in candidates:
-        for i, h in enumerate(headers):
-            if c in h:
-                return i
-    return default
+# Use the same column names as generate_html.build_digest_rows.
+COLUMNS = (
+    "表格序號", "有關事件的日期(日/月/年)", "上市法團名稱", "大股東/董事/最高行政人員名稱",
+    "作出披露的原因", "買入/賣出或涉及的股份數目", "每股的平均價",
+    "持有權益的股份數目(請參閱上述*註解)", "佔已發行的有投票權股份百分比(%)",
+    "相關法團股份權益", "債權證權益",
+)
 
 
-def _parse_all_market_table(html: str) -> pd.DataFrame:
-    soup = BeautifulSoup(html, "html.parser")
-    table = soup.find("table", {"id": "grdPaging"})
-    if not table:
-        return pd.DataFrame()
+def _parse_all_market_table(html: str | BeautifulSoup) -> pd.DataFrame:
+    soup = BeautifulSoup(html, "html.parser") if isinstance(html, str) else html
+    table = soup.find("table", id="grdPaging")
+    if not table or not table.find("tr"):
+        raise ValueError("Missing HKEX disclosure table")
+    header, *rows = table.find_all("tr")
+    # HKEX uses full-width punctuation in the quantity field. Never silently
+    # read a different field (e.g. the shareholder name) when the header changes.
+    headers = [cell.get_text(strip=True).replace("／", "/") for cell in header.find_all(["th", "td"])]
+    prefixes = ("表格序號", "有關事件", "上市法團", "大股東", "作出披露", "買入/賣出",
+                "每股", "持有權益", "佔已發行", "相關法團", "債權證")
+    if len(headers) != len(COLUMNS) or not all(h.startswith(p) for h, p in zip(headers, prefixes)):
+        raise ValueError("Unexpected HKEX disclosure columns")
 
-    trs = table.find_all("tr")
-    if len(trs) <= 1:
-        return pd.DataFrame()
-
-    header_cells = trs[0].find_all(["th", "td"])
-    headers = [c.get_text(strip=True) for c in header_cells]
-
-    idx_serial = _pick_index(headers, ["表格序號"], 0)
-    idx_listed_corp = _pick_index(headers, ["上市法團名稱", "上市法團", "上市公司名稱"])
-    idx_person = _pick_index(headers, ["大股東", "董事", "最高行政人員", "披露權益人"], 1)
-    idx_reason = _pick_index(headers, ["作出披露的原因"], 2)
-    idx_qty = _pick_index(headers, ["買入/賣出或涉及的股份數目"], 3)
-    idx_price = _pick_index(headers, ["每股的平均價", "每單位的平均價"], 4)
-    idx_held = _pick_index(headers, ["持有權益的股份數目"], 5)
-    idx_pct = _pick_index(headers, ["佔已發行的有投票權股份百分比"], 6)
-    idx_event_date = _pick_index(headers, ["有關事件的日期", "有關事件日期"], 7)
-    idx_rel_corp = _pick_index(headers, ["相關法團股份權益"], 8)
-    idx_debenture = _pick_index(headers, ["債權證權益"], 9)
-
-    rows = []
-    for tr in trs[1:]:
-        tds = tr.find_all("td")
-        if not tds:
+    records = []
+    for row in rows:
+        cells = row.find_all("td")
+        if len(cells) != len(COLUMNS):
+            raise ValueError("Incomplete HKEX disclosure row")
+        values = [c.get_text(strip=True) for c in cells]
+        if not values[0]:
+            # Related-company references have no serial or event date.
             continue
+        record = dict(zip(COLUMNS, values))
+        link = cells[0].find("a", href=True)
+        if not link:
+            raise ValueError("Missing HKEX form link")
+        parsed = urlparse(link["href"])
+        form = parsed.path.rsplit("/", 1)[-1]
+        fn = parse_qs(parsed.query).get("fn", [""])[0]
+        if not re.fullmatch(r"NSForm[0-9A-Za-z]+[.]aspx", form) or not re.fullmatch(r"[0-9A-Za-z]+", fn):
+            raise ValueError("Unexpected HKEX form link")
+        record["表格序號URL"] = f"https://di.hkex.com.hk/di/{form}?fn={fn}&lang=ZH&g_lang=zh-HK"
+        records.append(record)
+    return pd.DataFrame(records, columns=[*COLUMNS, "表格序號URL"])
 
-        def get_col(i: int | None) -> str:
-            if i is None or i >= len(tds):
-                return ""
-            return tds[i].get_text(strip=True)
 
-        serial_text = get_col(idx_serial)
-        if not serial_text:
-            continue
+def fetch_market(start: date, end: date) -> pd.DataFrame:
+    """Fetch every page, validating the range against raw rows before filtering."""
+    first, last = start.strftime("%d/%m/%Y"), end.strftime("%d/%m/%Y")
+    url = _build_all_market_date_url(first, last)
+    frames = []
+    seen = 0
+    total = None
+    while total is None or seen < total:
+        response = _http_get(f"{url}&pg={len(frames) + 1}")
+        soup = BeautifulSoup(response.content, "html.parser", from_encoding="utf-8")
 
-        serial_url = ""
-        if idx_serial is not None and idx_serial < len(tds):
-            a = tds[idx_serial].find("a")
-            if a and a.get("href"):
-                raw_href = a["href"].strip()
-                if raw_href.startswith("http"):
-                    parsed = urlparse(raw_href)
-                else:
-                    parsed = urlparse(f"https://di.hkex.com.hk/di/{raw_href.lstrip('/')}")
-                form_path = parsed.path.rsplit("/", 1)[-1]
-                fn = (parse_qs(parsed.query).get("fn", [serial_text]) or [serial_text])[0]
-                serial_url = f"https://di.hkex.com.hk/di/{form_path}?fn={fn}&lang=ZH&g_lang=zh-HK"
+        def label(name):
+            tag = soup.find(id=name)
+            return tag.get_text(strip=True) if tag else ""
 
-        rows.append(
-            {
-                "表格序號": serial_text,
-                "表格序號URL": serial_url,
-                "上市法團名稱": get_col(idx_listed_corp),
-                "大股東/董事/最高行政人員名稱": get_col(idx_person),
-                "作出披露的原因": get_col(idx_reason),
-                "買入/賣出或涉及的股份數目": get_col(idx_qty),
-                "每股的平均價": get_col(idx_price),
-                "持有權益的股份數目(請參閱上述*註解)": get_col(idx_held),
-                "佔已發行的有投票權股份百分比(%)": get_col(idx_pct),
-                "有關事件的日期(日/月/年)": get_col(idx_event_date),
-                "相關法團股份權益": get_col(idx_rel_corp),
-                "債權證權益": get_col(idx_debenture),
-            }
-        )
+        if (label("lblSCStartDate"), label("lblSCEndDate")) != (first, last):
+            raise ValueError("HKEX returned a different date window")
+        count = int(label("lblRecCount").replace(",", ""))
+        if total is not None and count != total:
+            raise ValueError("HKEX result set changed during pagination")
+        total = count
+        frame = _parse_all_market_table(soup)
+        n = len(soup.find(id="grdPaging").find_all("tr")) - 1
+        if n != min(50, total - seen):
+            raise ValueError("Incomplete HKEX results page")
+        if total > 50:
+            numbers = re.findall(r"\d+", label("lblRecRange").replace(",", ""))
+            if list(map(int, numbers)) != [seen + 1, seen + n]:
+                raise ValueError("Skipped or repeated HKEX results page")
+        frames.append(frame)
+        seen += n
 
-    return pd.DataFrame(rows)
+    return pd.concat(frames, ignore_index=True)
 
 
 def _render_digest_table_with_listed_corp(rows: list[dict]) -> str:
@@ -349,8 +349,7 @@ def main() -> None:
     print(f"HKEX 全市场（按事件日期）window: {start_s} -> {end_s}")
     print(f"Fetching: {url}")
 
-    resp = _http_get(url)
-    main_df = _parse_all_market_table(resp.text)
+    main_df = fetch_market(start, end)
 
     print(f"Rows fetched: {len(main_df)}")
     digest_rows = build_digest_rows(main_df)

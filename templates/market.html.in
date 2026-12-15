@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}} · 港股权益披露</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #152e36; background: #f6f8f7; font: 14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    main { max-width: 1600px; margin: 32px auto; padding: 0 clamp(14px, 3vw, 48px); }
+    a { color: #14675b; text-underline-offset: 3px; }
+    h1 { margin: 20px 0 0; font-size: clamp(23px, 4vw, 34px); }
+    p { margin: 6px 0; color: #536972; }
+    nav { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 24px 0 12px; }
+    input, button { font: inherit; color: inherit; border: 1px solid #afc6c0; border-radius: 5px; background: white; padding: 9px 12px; }
+    input { width: min(100%, 360px); margin-right: auto; font-size: 16px; }
+    button:enabled { cursor: pointer; color: #14675b; }
+    button:enabled:hover { background: #e8f2ef; }
+    button:disabled { opacity: .45; }
+    output { font-variant-numeric: tabular-nums; }
+    section { overflow: auto; max-height: 70vh; border-block: 2px solid #14675b; }
+    table { width: 100%; border-spacing: 0; text-align: left; background: white; }
+    th, td { padding: 10px 14px; white-space: nowrap; border-bottom: 1px solid #d8e2df; font-variant-numeric: tabular-nums; }
+    th { position: sticky; top: 0; background: #e6f1ee; }
+    td:nth-child(2), td:nth-child(3) { min-width: 180px; white-space: normal; overflow-wrap: anywhere; }
+    tr:hover td { background: #f0f8f5; }
+    @media (max-width: 720px) {
+      main { margin-top: 18px; }
+      input { width: 100%; }
+      output { margin-right: auto; font-size: 12px; }
+      button { padding: 8px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <a href="index.html">← 全部报告</a>
+  <h1>港股权益披露 · {{title}}</h1>
+  <p>事件日期 {{period}} · 更新于 {{stamp}}（香港时间）</p>
+  <p>按港交所事件日期列出有表格序号的披露。股数、币种及持仓标记沿用原文。点击序号查看申报表。</p>
+  <nav aria-label="检索和分页">
+    <input type="search" aria-label="搜索公司、披露人或表格序号" placeholder="搜索公司、披露人或表格序号">
+    <output aria-live="polite"></output>
+    <button id="prev">上一页</button><button id="next">下一页</button>
+  </nav>
+  <noscript>请启用 JavaScript 查看和检索披露记录。</noscript>
+  <section tabindex="0" aria-label="披露明细，可横向滚动">
+    <table>
+      <thead><tr><th>事件日期</th><th>上市公司</th><th>披露人</th><th>原因代码</th><th>涉及股数</th><th>每股均价</th><th>持有权益股数</th><th>持股比例 (%)</th><th>表格序号</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+</main>
+<script id="filings" type="application/json">{{records}}</script>
+<script>
+  const all = JSON.parse(document.querySelector('#filings').textContent);
+  const body = document.querySelector('tbody');
+  const prev = document.querySelector('#prev'), next = document.querySelector('#next');
+  const limit = 100;
+  let rows = all, offset = 0;
+  function render() {
+    body.replaceChildren();
+    for (const record of rows.slice(offset, offset + limit)) {
+      const tr = body.insertRow();
+      for (const value of record.slice(0, 8)) tr.insertCell().textContent = value || '—';
+      const link = document.createElement('a');
+      link.href = record[9];
+      link.textContent = record[8];
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      tr.insertCell().append(link);
+    }
+    prev.disabled = offset === 0;
+    next.disabled = offset + limit >= rows.length;
+    document.querySelector('output').textContent = rows.length
+      ? (offset + 1) + '–' + Math.min(rows.length, offset + limit) + ' / ' + rows.length.toLocaleString('zh-CN')
+      : '没有匹配记录';
+    document.querySelector('section').scrollTop = 0;
+  }
+  document.querySelector('input').addEventListener('input', event => {
+    const q = event.target.value.trim().toLowerCase();
+    rows = q ? all.filter(r => [r[1], r[2], r[8]].some(v => v.toLowerCase().includes(q))) : all;
+    offset = 0;
+    render();
+  });
+  prev.onclick = () => { offset -= limit; render(); };
+  next.onclick = () => { offset += limit; render(); };
+  render();
+</script>
+</body>
+</html>

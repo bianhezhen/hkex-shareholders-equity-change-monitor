@@ -5,9 +5,26 @@ on:
     branches: [main]
     paths:
       - 'docs/**'
+      - 'templates/market.html.in'
       - 'build_site.py'
+      - 'market_reports.py'
+      - 'generate_all_html_v1.py'
+      - 'generate_html.py'
+      - 'project_config.py'
+      - 'tests/**'
+      - 'requirements.txt'
       - '.github/workflows/pages.yml'
+  schedule:
+    # Opt in with ENABLE_DAILY_REFRESH=true. 07:00 Hong Kong time.
+    - cron: '0 23 * * *'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'refresh 刷新并发布，archives 仅发布历史报告，check 验证最近一周数据但不发布'
+        required: true
+        type: choice
+        default: refresh
+        options: [refresh, archives, check]
 
 permissions:
   contents: read
@@ -18,8 +35,14 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.ENABLE_DAILY_REFRESH == 'true')
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TZ: Asia/Hong_Kong
+      MODE: ${{ inputs.mode || (vars.ENABLE_DAILY_REFRESH == 'true' && 'refresh' || 'test') }}
+    outputs:
+      publish: ${{ steps.package.outputs.publish }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -27,13 +50,47 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - run: python build_site.py
-      - uses: actions/upload-pages-artifact@v4
+      - if: env.MODE != 'archives'
+        run: |
+          python -m pip install -r requirements.txt
+          python -m unittest discover -s tests
+      - if: env.MODE == 'refresh'
+        uses: actions/cache@v5
+        with:
+          path: market-cache
+          key: hkex-di-market-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: hkex-di-market-v1-
+      - name: Verify recent HKEX filings and render both views without deploying
+        if: env.MODE == 'check'
+        run: |
+          python - <<'PY'
+          from datetime import datetime, timedelta
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from market_reports import collect_month, render_reports
+          now = datetime.now()
+          end = now.date()
+          with TemporaryDirectory() as tmp:
+              rows = collect_month(end - timedelta(days=7), end, end, Path(tmp))
+              render_reports(Path(tmp), now, rows)
+          PY
+      - id: package
+        run: |
+          case "$MODE" in
+            refresh) python -u build_site.py --refresh ;;
+            archives) python build_site.py ;;
+            test|check) python build_site.py; exit 0 ;;
+            *) exit 1 ;;
+          esac
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+      - if: steps.package.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@v4
         with:
           path: site
 
   deploy:
     needs: build
+    if: needs.build.outputs.publish == 'true'
     permissions:
       pages: write
       id-token: write

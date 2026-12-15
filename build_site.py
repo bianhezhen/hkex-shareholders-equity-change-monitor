@@ -1,8 +1,10 @@
 """Package approved reports for GitHub Pages, independently of local output/."""
 
 import argparse
+from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent
 ARCHIVES = {
@@ -11,10 +13,12 @@ ARCHIVES = {
 }
 
 
-def build(dest: Path):
+def build(dest: Path, refresh_data: bool = False):
     docs = ROOT / "docs"
     # A new directory keeps stale reports, config files and caches out of Pages.
     dest.mkdir(parents=True, exist_ok=False)
+    if docs.is_symlink() or (docs / "index.html").is_symlink():
+        raise ValueError("Pages sources must not be symlinks")
     index = (docs / "index.html").read_text(encoding="utf-8")
     for name, digest in ARCHIVES.items():
         source = docs / name
@@ -24,11 +28,19 @@ def build(dest: Path):
         if sha256(data).hexdigest() != digest:
             raise ValueError(f"Archive has changed: {name}")
         (dest / name).write_bytes(data)
+    if refresh_data:
+        from market_reports import refresh
+
+        if index.count("<!-- latest -->") != 1:
+            raise ValueError("Missing report navigation placeholder")
+        nav = refresh(dest, datetime.now(ZoneInfo("Asia/Hong_Kong")), ROOT / "market-cache")
+        index = index.replace("<!-- latest -->", nav)
     (dest / "index.html").write_text(index, encoding="utf-8")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dest", type=Path, default=Path("site"))
+    parser.add_argument("--refresh", action="store_true", help="Include current public market reports")
     args = parser.parse_args()
-    build(args.dest)
+    build(args.dest, args.refresh)

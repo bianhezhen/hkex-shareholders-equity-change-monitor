@@ -17,6 +17,31 @@
 
 原始报告保存在 `docs/`，由 `build_site.py` 校验 SHA-256 后复制到新的 `site/` 目录。GitHub Pages 只部署这个目录。构建不依赖邮件配置、个人自选股或本地缓存。
 
+### 使用 GitHub Actions 刷新和发布
+
+在 [Publish HKEX DI Pages](https://github.com/bianhezhen/hkex-shareholders-equity-change-monitor/actions/workflows/pages.yml) 点击 **Run workflow**，选择 `main` 和以下一种模式。
+
+| 模式 | 结果 |
+|---|---|
+| `refresh` | 拉取港交所公开数据，发布首页、今年以来的 `ytd.html`、近 30 天的 `latest.html` 和两份历史报告 |
+| `archives` | 只发布首页和两份历史报告。原有的动态报告会从站点移除 |
+| `check` | 验证最近一周的真实数据和本地构建，不替换线上站点 |
+
+**定时刷新默认关闭。** 在仓库 **Settings → Secrets and variables → Actions → Variables** 添加 `ENABLE_DAILY_REFRESH=true` 后，每日北京时间 07:00 计划刷新，向 `main` 推送相关构建文件也会刷新。关闭时推送仅执行测试。邮件开关独立，Pages 无需任何个人 Secrets。
+
+动态报告使用港交所按事件日期检索的全市场结果，保留有表格序号的披露，支持按公司名称、披露人或表格序号检索。滚动区间从香港当日往前推 30 天，包含首尾两日，与历史查询的日期口径一致。历史原件按公司排列，网址固定。
+
+程序按月分页采集，逐页检查区间、记录总数和行数。最近 30 天覆盖的月份每次重抓，较早月份的公开数据最多复用 7 天。首次刷新需要加载完整区间。抓取不完整、校验失败或近期无数据时，工作流在部署前停止，保留上次发布的页面。
+
+本地测试可使用以下命令。每次构建须指定新目录，以免混入以前的文件。
+
+```bash
+python3 -m pip install -r requirements.txt
+python3 -m unittest discover -s tests
+python3 build_site.py --dest site/archives
+python3 build_site.py --refresh --dest site/market
+```
+
 ## 功能概览
 
 - 🔍 **批量抓取 HKEX DI 数据**：按 `tickers.txt` 中的代码逐一构造 `https://di.hkex.com.hk/di/NSAllFormList.aspx` 查询，使用线程池并发拉取
@@ -38,6 +63,10 @@
 
 ```
 hkex-shareholders-equity-change-monitor/
+├── build_site.py              # 生成独立的 Pages 发布目录
+├── market_reports.py          # 抓取最新数据并生成可搜索的报告
+├── docs/                      # 首页和两份固定历史报告
+├── templates/market.html.in   # 动态报告模板
 ├── generate_html.py           # 核心：抓取 + 解析 + 渲染 HTML（含线程池、lookup cache）
 ├── generate_latest_html.py    # 滚动窗口版 generate_html（默认最近 7 天）
 ├── generate_all_html.py       # 按 all_tickers.txt 逐公司查询
@@ -59,6 +88,7 @@ hkex-shareholders-equity-change-monitor/
 │   └── previous_data.json     # （旧版）历史数据快照
 ├── output/                    # 生成的 HTML 报告默认输出目录
 └── .github/workflows/
+    ├── pages.yml              # 刷新数据、构建并部署 Pages
     └── run_daily.yml          # 可选的 SMTP 测试
 ```
 
@@ -247,10 +277,10 @@ python3 generate_all_html.py --days 1 -o /tmp/hkex_all_today.html
 
 | 项 | `generate_all_html.py`（v2 当前版） | `generate_all_html_v1.py`（精简版） |
 |---|---|---|
-| 抓取方式 | **逐公司** 调用 `NSAllFormList.aspx` | **按日期一次性** 调用 `NSAllFormDateList.aspx` |
-| ticker 池 | 默认 `all_tickers.txt`（~2000 只） | 无 ticker 池，一次请求全市场 |
+| 抓取方式 | **逐公司** 调用 `NSAllFormList.aspx` | **按日期分页** 调用 `NSAllFormDateList.aspx` |
+| ticker 池 | 默认 `all_tickers.txt`（~2000 只） | 无 ticker 池，按日期分页 |
 | 是否支持按 ticker 过滤 | ✅ 支持位置参数 `tickers` | ❌ 只做全市场汇总 |
-| 请求量 | 高（每公司 1+ 次） | 低（几次分页） |
+| 请求量 | 高（每公司 1+ 次） | 按返回的记录数分页，每页最多 50 条 |
 | 输出内容 | digest + 逐公司 Main Table + Debenture 明细 | digest + 事件日期汇总表（轻量） |
 | 依赖 | `generate_html.py` 的完整抓取链 | 仅复用 `_http_get` / `build_digest_rows` |
 | 适用场景 | 要完整 by-company 报告 | 只想快速看每天全市场披露头条 |
@@ -371,7 +401,7 @@ python3 send_latest_email.py 1
 | `generate_html.py` | — | 今年 1/1 → 今天 | `tickers.txt` | HTML 文件 |
 | `generate_latest_html.py` | 7 | 最近 7 天 | `tickers.txt` | HTML 文件 |
 | `generate_all_html.py` | — | 今年 1/1 → 今天 | `all_tickers.txt`（逐公司抓） | HTML 文件（by-company） |
-| `generate_all_html_v1.py` | 1 | 最近 1 天 | —（按事件日期一次抓） | HTML 文件（轻量汇总） |
+| `generate_all_html_v1.py` | 1 | 最近 1 天 | —（按事件日期分页） | HTML 文件（轻量汇总） |
 | `send_email.py` | — | 今年 1/1 → 今天 | `tickers.txt` | 邮件 |
 | `send_latest_email.py` | 7 | 最近 7 天 | `tickers.txt` | 邮件 |
 | `send_change_email.py` | 1 | 最近 1 天 | `tickers.txt` | 邮件（仅变动时） |
